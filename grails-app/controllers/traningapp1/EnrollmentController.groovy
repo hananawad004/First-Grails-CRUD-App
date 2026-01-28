@@ -96,4 +96,11 @@ class EnrollmentController {
             '*'{ render status: NOT_FOUND }
         }
     }
+
+    def showGPA(Long studentId) {
+        def student = Student.get(studentId)
+        BigDecimal gpa = enrollmentService.calculateGPA(student)
+        render "GPA of ${student.name} = ${gpa}"
+    }
+
 }

@@ -31,6 +31,34 @@
                             <input class="delete" type="submit" value="${message(code: 'default.button.delete.label', default: 'Delete')}" onclick="return confirm('${message(code: 'default.button.delete.confirm.message', default: 'Are you sure?')}');" />
                         </fieldset>
                     </g:form>
+                    <hr/>
+
+                    <h4>Enrolled Courses</h4>
+
+                    <g:if test="${traningapp1.Enrollment.countByStudent(student) > 0}">
+                        <table class="table table-bordered">
+                            <thead>
+                            <tr>
+                                <th>Course</th>
+                                <th>Grade</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            <g:each in="${traningapp1.Enrollment.findAllByStudent(student)}" var="enroll">
+                                <tr>
+                                    <td>${enroll.course.title}</td>
+                                    <td>${enroll.grade ?: 'N/A'}</td>
+                                </tr>
+                            </g:each>
+                            </tbody>
+                        </table>
+                    </g:if>
+
+                    <g:else>
+                        <p class="text-muted">No courses enrolled.</p>
+                    </g:else>
+
+
                 </div>
             </section>
         </div>

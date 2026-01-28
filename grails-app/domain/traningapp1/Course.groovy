@@ -7,8 +7,8 @@ class Course {
     static hasMany = [students:Student]
     static mappedBy = [students: "courses"]
     static constraints = {
-        title blank: false
-        description maxSize: 500
+        title blank: false , unique: true
+        description nullable: true, maxSize: 500
     }
 
     String toString() {

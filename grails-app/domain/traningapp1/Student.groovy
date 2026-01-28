@@ -8,7 +8,7 @@ class Student {
     static hasMany = [courses:Course]
     static constraints = {
         name blank :false
-        email email :true
+        email  blank: false, email :true , unique: true
     }
 
     String toString(){

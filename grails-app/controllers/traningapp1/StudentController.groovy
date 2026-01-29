@@ -1,99 +1,77 @@
 package traningapp1
 
-import grails.validation.ValidationException
+import grails.converters.JSON
 import static org.springframework.http.HttpStatus.*
 
 class StudentController {
 
     StudentService studentService
 
-    static allowedMethods = [save: "POST", update: "PUT", delete: "DELETE"]
+    static responseFormats = ['json']
+    static allowedMethods = [
+            index: "GET",
+            show: "GET",
+            save: "POST",
+            update: "PUT",
+            delete: "DELETE"
+    ]
 
-    def index(Integer max) {
-        params.max = Math.min(max ?: 10, 100)
-        respond studentService.list(params), model:[studentCount: studentService.count()]
+    // GET /student
+    def index() {
+        respond studentService.list(params)
     }
 
+    // GET /student/{id}
     def show(Long id) {
-        respond studentService.get(id)
+        def student = studentService.get(id)
+        if (!student) {
+            render status: NOT_FOUND
+            return
+        }
+        respond student
     }
 
-    def create() {
-        respond new Student(params)
-    }
+    // POST /student
+    def save() {
+        def student = new Student(request.JSON)
 
-    def save(Student student) {
-        if (student == null) {
-            notFound()
+        if (!student.validate()) {
+            respond student.errors, status: BAD_REQUEST
             return
         }
 
-        try {
-            studentService.save(student)
-        } catch (ValidationException e) {
-            respond student.errors, view:'create'
+        studentService.save(student)
+        respond student, status: CREATED
+    }
+
+    // PUT /student/{id}
+    def update(Long id) {
+        def student = studentService.get(id)
+        if (!student) {
+            render status: NOT_FOUND
             return
         }
 
-        request.withFormat {
-            form multipartForm {
-                flash.message = message(code: 'default.created.message', args: [message(code: 'student.label', default: 'Student'), student.id])
-                redirect student
-            }
-            '*' { respond student, [status: CREATED] }
-        }
-    }
+        student.properties = request.JSON
 
-    def edit(Long id) {
-        respond studentService.get(id)
-    }
-
-    def update(Student student) {
-        if (student == null) {
-            notFound()
+        if (!student.validate()) {
+            respond student.errors, status: BAD_REQUEST
             return
         }
 
-        try {
-            studentService.save(student)
-        } catch (ValidationException e) {
-            respond student.errors, view:'edit'
-            return
-        }
-
-        request.withFormat {
-            form multipartForm {
-                flash.message = message(code: 'default.updated.message', args: [message(code: 'student.label', default: 'Student'), student.id])
-                redirect student
-            }
-            '*'{ respond student, [status: OK] }
-        }
+        studentService.save(student)
+        respond student, status: OK
     }
 
+    // DELETE /student/{id}
     def delete(Long id) {
-        if (id == null) {
-            notFound()
+        def student = studentService.get(id)
+        if (!student) {
+            render status: NOT_FOUND
             return
         }
 
         studentService.delete(id)
-
-        request.withFormat {
-            form multipartForm {
-                flash.message = message(code: 'default.deleted.message', args: [message(code: 'student.label', default: 'Student'), id])
-                redirect action:"index", method:"GET"
-            }
-            '*'{ render status: NO_CONTENT }
-        }
-    }
-
-    protected void notFound() {
-        request.withFormat {
-            form multipartForm {
-                flash.message = message(code: 'default.not.found.message', args: [message(code: 'student.label', default: 'Student'), params.id])
-                redirect action: "index", method: "GET"
-            }
-            '*'{ render status: NOT_FOUND }
-        }
+        render status: NO_CONTENT
     }
 }

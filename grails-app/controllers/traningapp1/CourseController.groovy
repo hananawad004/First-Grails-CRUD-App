@@ -1,99 +1,65 @@
 package traningapp1
 
-import grails.validation.ValidationException
 import static org.springframework.http.HttpStatus.*
 
 class CourseController {
 
     CourseService courseService
 
-    static allowedMethods = [save: "POST", update: "PUT", delete: "DELETE"]
+    static responseFormats = ['json']
+    static allowedMethods = [index:"GET", show:"GET", save:"POST", update:"PUT", delete:"DELETE"]
 
-    def index(Integer max) {
-        params.max = Math.min(max ?: 10, 100)
-        respond courseService.list(params), model:[courseCount: courseService.count()]
+    def index() {
+        respond courseService.list(params)
     }
 
     def show(Long id) {
-        respond courseService.get(id)
+        def course = courseService.get(id)
+        if (!course) {
+            render status: NOT_FOUND
+            return
+        }
+        respond course
     }
 
-    def create() {
-        respond new Course(params)
-    }
+    def save() {
+        def course = new Course(request.JSON)
 
-    def save(Course course) {
-        if (course == null) {
-            notFound()
+        if (!course.validate()) {
+            respond course.errors, status: BAD_REQUEST
             return
         }
 
-        try {
-            courseService.save(course)
-        } catch (ValidationException e) {
-            respond course.errors, view:'create'
-            return
-        }
-
-        request.withFormat {
-            form multipartForm {
-                flash.message = message(code: 'default.created.message', args: [message(code: 'course.label', default: 'Course'), course.id])
-                redirect course
-            }
-            '*' { respond course, [status: CREATED] }
-        }
+        courseService.save(course)
+        respond course, status: CREATED
     }
 
-    def edit(Long id) {
-        respond courseService.get(id)
-    }
-
-    def update(Course course) {
-        if (course == null) {
-            notFound()
+    def update(Long id) {
+        def course = courseService.get(id)
+        if (!course) {
+            render status: NOT_FOUND
             return
         }
 
-        try {
-            courseService.save(course)
-        } catch (ValidationException e) {
-            respond course.errors, view:'edit'
+        course.properties = request.JSON
+
+        if (!course.validate()) {
+            respond course.errors, status: BAD_REQUEST
             return
         }
 
-        request.withFormat {
-            form multipartForm {
-                flash.message = message(code: 'default.updated.message', args: [message(code: 'course.label', default: 'Course'), course.id])
-                redirect course
-            }
-            '*'{ respond course, [status: OK] }
-        }
+        courseService.save(course)
+        respond course, status: OK
     }
 
     def delete(Long id) {
-        if (id == null) {
-            notFound()
+        def course = courseService.get(id)
+        if (!course) {
+            render status: NOT_FOUND
             return
         }
 
         courseService.delete(id)
-
-        request.withFormat {
-            form multipartForm {
-                flash.message = message(code: 'default.deleted.message', args: [message(code: 'course.label', default: 'Course'), id])
-                redirect action:"index", method:"GET"
-            }
-            '*'{ render status: NO_CONTENT }
-        }
-    }
-
-    protected void notFound() {
-        request.withFormat {
-            form multipartForm {
-                flash.message = message(code: 'default.not.found.message', args: [message(code: 'course.label', default: 'Course'), params.id])
-                redirect action: "index", method: "GET"
-            }
-            '*'{ render status: NOT_FOUND }
-        }
+        render status: NO_CONTENT
     }
 }

@@ -1,106 +1,82 @@
 package traningapp1
 
-import grails.validation.ValidationException
+import grails.gorm.transactions.Transactional
+
 import static org.springframework.http.HttpStatus.*
 
 class EnrollmentController {
 
     EnrollmentService enrollmentService
 
-    static allowedMethods = [save: "POST", update: "PUT", delete: "DELETE"]
+    static responseFormats = ['json']
+    static allowedMethods = [index:"GET", show:"GET", save:"POST", delete:"DELETE"]
 
-    def index(Integer max) {
-        params.max = Math.min(max ?: 10, 100)
-        respond enrollmentService.list(params), model:[enrollmentCount: enrollmentService.count()]
+    def index() {
+        def studentId = params.long('studentId')
+        def courseId  = params.long('courseId')
+
+        def enrollments = Enrollment.createCriteria().list {
+            if (studentId) {
+                eq('student.id', studentId)
+            }
+            if (courseId) {
+                eq('course.id', courseId)
+            }
+        }
+
+        respond enrollments
     }
+
 
     def show(Long id) {
-        respond enrollmentService.get(id)
-    }
-
-    def create() {
-        respond new Enrollment(params)
-    }
-
-    def save(Enrollment enrollment) {
-        if (enrollment == null) {
-            notFound()
+        def enrollment = Enrollment.get(id)
+        if (!enrollment) {
+            render status: NOT_FOUND
             return
         }
-
-        try {
-            enrollmentService.save(enrollment)
-        } catch (ValidationException e) {
-            respond enrollment.errors, view:'create'
-            return
-        }
-
-        request.withFormat {
-            form multipartForm {
-                flash.message = message(code: 'default.created.message', args: [message(code: 'enrollment.label', default: 'Enrollment'), enrollment.id])
-                redirect enrollment
-            }
-            '*' { respond enrollment, [status: CREATED] }
-        }
+        respond enrollment
     }
 
-    def edit(Long id) {
-        respond enrollmentService.get(id)
-    }
+    def save() {
+        Long studentId = request.JSON.studentId
+        Long courseId  = request.JSON.courseId
+        String grade   = request.JSON.grade
 
-    def update(Enrollment enrollment) {
-        if (enrollment == null) {
-            notFound()
-            return
-        }
-
-        try {
-            enrollmentService.save(enrollment)
-        } catch (ValidationException e) {
-            respond enrollment.errors, view:'edit'
-            return
-        }
-
-        request.withFormat {
-            form multipartForm {
-                flash.message = message(code: 'default.updated.message', args: [message(code: 'enrollment.label', default: 'Enrollment'), enrollment.id])
-                redirect enrollment
-            }
-            '*'{ respond enrollment, [status: OK] }
-        }
-    }
-
-    def delete(Long id) {
-        if (id == null) {
-            notFound()
-            return
-        }
-
-        enrollmentService.delete(id)
-
-        request.withFormat {
-            form multipartForm {
-                flash.message = message(code: 'default.deleted.message', args: [message(code: 'enrollment.label', default: 'Enrollment'), id])
-                redirect action:"index", method:"GET"
-            }
-            '*'{ render status: NO_CONTENT }
-        }
-    }
-
-    protected void notFound() {
-        request.withFormat {
-            form multipartForm {
-                flash.message = message(code: 'default.not.found.message', args: [message(code: 'enrollment.label', default: 'Enrollment'), params.id])
-                redirect action: "index", method: "GET"
-            }
-            '*'{ render status: NOT_FOUND }
-        }
-    }
-
-    def showGPA(Long studentId) {
         def student = Student.get(studentId)
-        BigDecimal gpa = enrollmentService.calculateGPA(student)
-        render "GPA of ${student.name} = ${gpa}"
+        def course  = Course.get(courseId)
+
+        if (!student || !course) {
+            respond([error: "Invalid student or course"], status: BAD_REQUEST)
+            return
+        }
+
+        def enrollment = enrollmentService.enrollStudent(student, course, grade)
+        respond enrollment, status: CREATED
+    }
+    @Transactional
+    def delete(Long id) {
+        def enrollment = Enrollment.get(id)
+        if (!enrollment) {
+            render status: NOT_FOUND
+            return
+        }
+
+        enrollment.delete(flush: true)
+        render status: NO_CONTENT
     }
 
+    // GET /enrollment/gpa?studentId=1
+    def gpa(Long studentId) {
+        def student = Student.get(studentId)
+        if (!student) {
+            render status: NOT_FOUND
+            return
+        }
+
+        respond([
+                studentId: student.id,
+                studentName: student.name,
+                gpa: enrollmentService.calculateGPA(student)
+        ])
+    }
 }

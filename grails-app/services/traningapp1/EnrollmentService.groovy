@@ -77,7 +77,7 @@ import grails.gorm.services.Service
      void delete(Serializable id) {
          Enrollment.get(id)?.delete(flush: true)
      }
-
+   @Transactional
      Enrollment save(Enrollment enrollment) {
          enrollment.save(failOnError: true)
      }
